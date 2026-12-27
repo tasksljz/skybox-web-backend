@@ -43,7 +43,7 @@ const url = await new Promise((resolve, reject) => {
     if (m) resolve(m[0]);
   });
   tunnel.on('error', e => reject(e.code === 'ENOENT' ? new Error('找不到 cloudflared，请先安装') : e));
-  tunnel.on('exit', code => { reject(new Error(`cloudflared 退出（${code}）\n${recent.join('\n')}`)); if (app) { console.error('隧道已断开'); stop(1); } });
+  tunnel.on('exit', code => { reject(new Error(`cloudflared 退出（${code}）\n${recent.join('\n')}`)); if (app && !stopping) { console.error('隧道已断开'); stop(1); } });
   setTimeout(() => reject(new Error('60 秒内没有拿到隧道地址\n' + recent.join('\n'))), 60000).unref();
 }).catch(e => { console.error(e.message); return stop(1); });
 
