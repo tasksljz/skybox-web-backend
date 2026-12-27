@@ -81,3 +81,9 @@
 | `linux-server/` | Win32 兼容层与构建脚本，不改上游源码 |
 
 测试：`npm test`
+
+## 许可证
+
+MIT，见 [LICENSE](LICENSE)。
+
+本项目配合 [Skybox](https://github.com/ChrisToumanian/Skybox)（MIT，Copyright (c) 2026 Chris Toumanian）使用，是独立的第三方项目，非官方出品。仓库不包含 Skybox 的源码和素材。分发由 `linux-server/build.sh` 编译出的服务端时，请附上 Skybox 的许可证。

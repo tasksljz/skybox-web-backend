@@ -2,6 +2,7 @@
   "name": "skybox-web-backend",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Skybox 网页端后端：WebSocket 网关、账号登录、静态托管、游戏服务端进程守护。零第三方依赖",
   "engines": { "node": ">=26" },
