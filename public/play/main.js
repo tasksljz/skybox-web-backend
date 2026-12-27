@@ -72,20 +72,33 @@ function enter() {
 
 // ---- 画布与画质 ----
 const forced = Number(params.get('scale')) || 0;
-let quality = 1, slow = 0, fast = 0;
+// 普通屏幕（像素比低于 2）在显卡有余力时用更高的分辨率绘制再缩小，边缘更平滑
+const finest = devicePixelRatio >= 2 ? 1 : Math.min(1.5, 2 / devicePixelRatio), coarsest = .55;
+let quality = 1, ceiling = finest, slow = 0, fast = 0, trial = 0, before = null, capped = false;
 function resize() {
   const ratio = (forced || Math.min(devicePixelRatio, 2) * quality), w = Math.max(320, Math.round(innerWidth * ratio)), h = Math.max(240, Math.round(innerHeight * ratio));
   if (canvas.width === w && canvas.height === h) return;
   canvas.width = w; canvas.height = h;
   wasm?.message(WM.SIZE, 0, 0);
 }
-/** 持续低于 40 帧就降低渲染分辨率，长期高于 58 帧再逐步恢复。 */
+/** 持续低于 40 帧就降低渲染分辨率；接近满帧时逐级提高，提高后变慢则退回并不再尝试那一级。 */
 function adapt(fps) {
   if (forced || document.hidden) return;
-  slow = fps < 40 ? slow + 1 : 0;
-  fast = fps > 58 ? fast + 1 : 0;
-  if (slow >= 3 && quality > .4) { quality *= .8; slow = 0; resize(); }
-  if (fast >= 20 && quality < 1) { quality = Math.min(1, quality * 1.12); fast = 0; resize(); }
+  const set = q => { quality = Math.max(coarsest, Math.min(finest, q)); slow = fast = 0; resize(); };
+  if (trial) {
+    if (fps < 52) { ceiling = quality / 1.12 + .001; trial = 0; return set(quality / 1.12); }
+    --trial;
+  }
+  // 系统限制在 30 帧（如手机省电模式）时降分辨率没有用，只会变糊：连降两级仍不见快就恢复
+  if (before && ++before.seconds >= 3 && quality <= before.quality * .73) {
+    const useless = fps < before.fps * 1.12, from = before.quality;
+    before = null;
+    if (useless) { capped = true; return set(from); }
+  }
+  slow = fps < 40 && !capped ? slow + 1 : 0;
+  fast = fps > 57 ? fast + 1 : 0;
+  if (slow >= 3 && quality > coarsest) { before ??= { quality, fps, seconds: 0 }; before.seconds = 0; set(quality * .85); }
+  else if (fast >= 6 && quality * 1.12 <= ceiling * 1.02) { set(quality * 1.12); trial = 5; }
 }
 
 // ---- 键盘和文字 ----

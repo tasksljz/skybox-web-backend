@@ -2,8 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
-const [repo, out] = process.argv.slice(2);
-const client = path.join(repo, 'src/client');
+const [repo, out, client] = process.argv.slice(2);
 const species = ['bears', 'wolves', 'mountain-lions', 'foxes', 'squirrels', 'deer', 'sardine', 'anchovy', 'mackerel', 'snapper',
   'butterflyfish', 'tang', 'grouper', 'barracuda', 'mahi', 'ray'];
 

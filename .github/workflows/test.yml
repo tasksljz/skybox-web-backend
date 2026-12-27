@@ -48,6 +48,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y clang lld libpython3-dev wasi-libc libc++-dev-wasm32 libclang-rt-dev-wasm32
       - name: 编译 Linux 版服务端
         run: ./linux-server/build.sh Skybox game
+      - name: 船上站立测试
+        run: ./linux-server/test-boats.sh Skybox game
       - name: 端到端测试
         run: npm run test:game
         env:

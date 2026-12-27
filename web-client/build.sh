@@ -8,6 +8,7 @@ out=$here/../public/play/build; work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 rm -rf "$out"; mkdir -p "$out" "$work/o"
 cxx=${CXX:-clang++}
 
+node "$here/../patches/apply.js" "$src" "$work/src"; src=$work/src   # 在副本上打补丁，上游仓库不动
 node "$here/prepare.js" "$src" "$work"   # 裁掉上游的截图测试代码，生成 game.inc 与 sound.cpp
 
 flags=(--target=wasm32-wasi -std=c++17 -O2 -msimd128 -mbulk-memory -w -fno-exceptions -fno-access-control -ffp-contract=off
@@ -29,4 +30,4 @@ link=(--target=wasm32-wasi -mexec-model=reactor -O2 -Wl,--strip-all -Wl,--max-me
 "$cxx" "${link[@]}" "$work"/o/{c,s}-*.o -o "$out/client.wasm"
 "$cxx" "${link[@]}" "$work"/o/{w,s}-*.o -o "$out/terrain.wasm"
 echo "== 打包资源"
-node "$here/assets.js" "$repo" "$out"
+node "$here/assets.js" "$repo" "$out" "$src/client"

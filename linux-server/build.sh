@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # 在 Linux 上编译 SkyboxServer 并生成可运行目录。
 # 用法: ./build.sh <Skybox 仓库路径> <输出目录>
-# 依赖: clang、python3、libpython3.x（Debian/Ubuntu: apt install clang libpython3-dev）
+# 依赖: clang、Node.js 26、python3、libpython3.x（Debian/Ubuntu: apt install clang libpython3-dev）
 # 必须用 Clang：上游植被代码依赖函数参数的求值顺序，GCC 生成的世界与 Clang 编出的 WASM 客户端不一致。
 set -euo pipefail
 repo=$(realpath "${1:?请提供 Skybox 仓库路径}"); mkdir -p "${2:?请提供输出目录}"; out=$(realpath "$2")
 here=$(cd "$(dirname "$0")" && pwd); src=$repo/src; work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+node "$here/../patches/apply.js" "$src" "$work/src"; src=$work/src   # 在副本上打补丁，上游仓库不动
 
 echo "== 编译"
 pids=()

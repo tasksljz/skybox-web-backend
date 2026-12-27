@@ -6,6 +6,8 @@ const NUM_EXTENSIONS = 0x821D, MAJOR = 0x821B, MINOR = 0x821C;
 export function createGL(canvas, host) {
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
   if (!gl) throw new Error('这个浏览器不支持 WebGL2');
+  const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+  const sharp = aniso ? Math.min(4, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)) : 1;
   const clip = gl.getExtension('EXT_clip_control');
   const table = () => [null];
   const buffers = table(), textures = table(), framebuffers = table(), vaos = table(), shaders = table(), programs = table();
@@ -129,7 +131,10 @@ export function createGL(canvas, host) {
       if (id) return premultiplied(() => gl.texSubImage2D(t, level, x, y, gl.RGBA, gl.UNSIGNED_BYTE, host.canvasOf(id)));
       gl.texSubImage2D(t, level, x, y, w, h, source === BGRA ? RGBA : source, type, pixels(source, type, p, w * h));
     },
-    TexParameteri: (t, k, v) => gl.texParameteri(t, k, v),
+    TexParameteri(t, k, v) {
+      gl.texParameteri(t, k, v);
+      if (aniso && k === gl.TEXTURE_MIN_FILTER && v === gl.LINEAR_MIPMAP_LINEAR) gl.texParameterf(t, aniso.TEXTURE_MAX_ANISOTROPY_EXT, sharp); // 斜看的地面和墙面不再糊成一片
+    },
     Uniform1f: (l, v) => { if (l >= 0) gl.uniform1f(location(l), v); },
     Uniform1i: (l, v) => { if (l >= 0) gl.uniform1i(location(l), v); },
     Uniform3f: (l, a, b, c) => { if (l >= 0) gl.uniform3f(location(l), a, b, c); },
