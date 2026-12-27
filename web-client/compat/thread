@@ -1,0 +1,6 @@
+#pragma once
+#include <chrono>
+namespace std {
+struct thread { static unsigned hardware_concurrency() { return 1; } };
+namespace this_thread { template <class T> void sleep_for(T) {} }
+} // namespace std

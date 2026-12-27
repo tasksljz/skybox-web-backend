@@ -43,7 +43,7 @@ export class Gateway {
 
   accept(ws, name, ip, token) {
     const { config } = this;
-    const peer = { ws, name, ip, token, tcp: null, alive: true, reader: new LineReader(), greeted: false,
+    const peer = { ws, name, ip, token, tcp: null, missed: 0, reader: new LineReader(), greeted: false,
       lines: new Bucket(config.linesPerSecond, config.lineBurst), bytes: new Bucket(config.bytesPerSecond, config.byteBurst) };
     peer.closed = new Promise(resolve => { peer.resolveClosed = resolve; });
     this.peers.add(peer);
@@ -56,11 +56,12 @@ export class Gateway {
       }
     }
     peer.helloTimer = setTimeout(() => this.drop(peer, 1008, 'hello timeout'), HELLO_TIMEOUT);
-    ws.on('pong', () => { peer.alive = true; });
+    ws.on('pong', () => { peer.missed = 0; });
     ws.on('close', () => this.drop(peer, 1000, ''));
     ws.on('drain', () => { if (peer.tcp?.isPaused()) peer.tcp.resume(); });
     ws.on('message', data => {
       if (!this.peers.has(peer)) return;
+      peer.missed = 0;
       try { this.uplink(peer, data); } catch (e) { this.drop(peer, 1008, e.message); }
     });
   }
@@ -123,10 +124,11 @@ export class Gateway {
   }
   heartbeat() {
     for (const peer of this.peers) {
-      if (!peer.alive) { peer.ws.terminate(); this.drop(peer, 1001, ''); continue; }
+      // 页面编译着色器时可能卡住十几秒，期间收不到 pong，因此连续 3 次无响应才断开
+      if (peer.missed >= 3) { peer.ws.terminate(); this.drop(peer, 1001, ''); continue; }
       // 登录过期、改密码或删号后，已建立的连接也要断开
       if (peer.name && !this.accounts.resolve(peer.token)) { this.drop(peer, 4003, 'session expired'); continue; }
-      peer.alive = false;
+      ++peer.missed;
       peer.ws.ping();
     }
   }

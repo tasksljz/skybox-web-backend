@@ -7,7 +7,7 @@
 - **网关**：浏览器不能直连 TCP，由后端转发。协议内容不变（protocol 13）。
 - **登录**：原版只认名字、不验身份。后端用登录账号改写 HELLO，网页端无法冒名。
 - **守护**：启动、重启、存盘退出 SkyboxServer。
-- **托管**：`public/` 下的网页和 WASM，已带多线程所需的跨源隔离响应头。
+- **3D 网页客户端**：把原版 C++ 客户端编译成 WebAssembly，画面、建造、载具、地图、背包都与桌面版相同。
 
 需要 Node.js 26 或更高版本。没有第三方依赖，不用 `npm install`。
 
@@ -19,8 +19,13 @@
        git clone https://github.com/ChrisToumanian/Skybox
        ./linux-server/build.sh ./Skybox ./game
 
-2. `cp .env.example .env`，设置 `GAME_DIR=./game` 和 `INVITE_CODE=<你的邀请码>`。
-3. `npm start`，打开 http://localhost:8080 。
+2. 编译网页客户端（Ubuntu 24.04；其他系统可从 GitHub Actions 的 `web-client-build` 下载，解压到 `public/play/build/`）：
+
+       apt install lld wasi-libc libc++-dev-wasm32 libclang-rt-dev-wasm32
+       ./web-client/build.sh ./Skybox
+
+3. `cp .env.example .env`，设置 `GAME_DIR=./game` 和 `INVITE_CODE=<你的邀请码>`。
+4. `npm start`，打开 http://localhost:8080 。
 
 用命令行管理账号（可在后端运行时使用）：
 
@@ -28,6 +33,16 @@
     npm run user -- passwd Chris
     npm run user -- remove Chris
     npm run user -- list
+
+## 操作
+
+与桌面版一致：WASD 移动，Shift 跑，空格跳，右键拖动转视角，滚轮缩放（拉到最近是第一人称），E 背包，Tab 建造，M 地图，Enter 聊天，左键使用物体，Esc 菜单。F3 显示帧率。
+
+手机：左侧摇杆移动，拖动画面转视角，点按使用物体，双指缩放。建议横屏。
+
+画质会按帧率自动调整分辨率。网址加 `?scale=1` 可固定，加 `?stats` 直接显示性能数据。
+
+尚未移植：语音聊天、VR。
 
 ## 上线前必读
 
@@ -56,19 +71,25 @@
 
 因此，由 Windows 官方版创建的存档换到这个 Linux 版后，个别河道附近的地面可能变化，换之前先备份。
 
-## 浏览器端接口
+## 网页客户端的实现
 
-`public/skybox-net.js` 对应 C++ 的 `Channel`：
+`web-client/` 不含上游代码，也不修改它，只在编译时提供一套浏览器版的系统接口：
 
-    const net = new SkyboxConnection();
-    net.addEventListener('line', e => …);    // 一行协议文本
-    net.addEventListener('binary', e => …);  // {kind:'icon'|'chunk', slot, offset, bytes}
-    net.addEventListener('close', e => …);   // {code, reason}
-    net.send('MOVE', seq, yaw, forward, strafe, sprint, vertical, pitch, waterJump);
+| 上游使用 | 替换为 |
+|---|---|
+| OpenGL 3.3 | WebGL2（`public/play/gl.js`） |
+| GDI+ 界面绘制 | Canvas 2D（`gdi.js`） |
+| Winsock | WebSocket（`host.js`） |
+| XAudio2 | Web Audio（`audio.js`） |
+| `std::async` 地形任务 | Web Worker（`terrain-worker.js`、`worker.cpp`） |
+| Win32 窗口消息 | 键盘、鼠标、触摸事件（`main.js`） |
+| 文件 | 内存，配置存 localStorage，模型缓存在 IndexedDB |
+
+`prepare.js` 会裁掉上游 `main.cpp` 里的截图测试代码；上游改动导致对不上时，构建会直接报错。
+
+`debug.html` 是不依赖 WASM 的 2D 联机调试页。
 
 关闭码：1008 违规或超频，4000 游戏服务端断开，4001 账号在别处登录，4002 游戏服务端未启动，4003 登录失效。
-
-`index.html` 和 `debug.js` 是 2D 联机调试页，正式客户端完成后可替换。
 
 ## 代码结构
 
@@ -80,15 +101,18 @@
 | `src/http.js` | 登录接口、静态文件 |
 | `src/game-process.js` | 守护 SkyboxServer |
 | `src/config.js` | 全部配置项与默认值 |
+| `public/play/` | 网页客户端的 JS |
+| `web-client/` | 编译 WASM 的兼容层与构建脚本 |
 | `linux-server/` | Win32 兼容层与构建脚本，不改上游源码 |
 
 ## 测试
 
     npm test                                       # 后端单元测试
     GAME_DIR=./game npm run test:game              # 连真实服务端的端到端测试
+    GAME_DIR=./game npm run test:client            # 用 Chrome 测试网页客户端
     ./linux-server/test-upstream.sh Skybox game    # 上游自带的集成测试
 
-每次推送会在 GitHub Actions 上自动运行以上三项。
+每次推送会在 GitHub Actions 上自动运行以上各项。
 
 ## 许可证
 

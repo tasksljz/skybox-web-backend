@@ -3,3 +3,4 @@ data/
 .env
 game/
 Skybox/
+public/play/build/

@@ -1,0 +1,45 @@
+// 发行版的 WASM libc++ 不含 <filesystem>。只实现上游用到的部分，文件由 JS 侧的内存文件系统提供。
+#pragma once
+#include <string>
+#include <system_error>
+#include <fstream>
+namespace std::filesystem {
+class path {
+    string s;
+    static string narrow(wstring_view w) { return {w.begin(), w.end()}; }
+public:
+    path() = default;
+    path(const char* p) : s(p) {}
+    path(string p) : s(std::move(p)) {}
+    path(const wchar_t* p) : s(narrow(p)) {}
+    path(const wstring& p) : s(narrow(p)) {}
+    const char* c_str() const { return s.c_str(); }
+    const string& string() const { return s; }
+    std::string u8string() const { return s; }
+    std::string generic_string() const { return s; }
+    std::wstring wstring() const { return {s.begin(), s.end()}; }
+    operator std::string() const { return s; }
+    bool empty() const { return s.empty(); }
+    path parent_path() const { auto n = s.rfind('/'); return n == string::npos ? path() : path(s.substr(0, n)); }
+    path filename() const { auto n = s.rfind('/'); return n == string::npos ? *this : path(s.substr(n + 1)); }
+    path& operator+=(const path& o) { s += o.s; return *this; }
+    path& operator/=(const path& o) { if (!s.empty() && s.back() != '/') s += '/'; s += o.s; return *this; }
+    friend path operator/(path a, const path& b) { return a /= b; }
+    friend bool operator==(const path& a, const path& b) { return a.s == b.s; }
+    friend bool operator!=(const path& a, const path& b) { return a.s != b.s; }
+};
+enum class copy_options { none, skip_existing, overwrite_existing, recursive };
+inline bool exists(const path& p) { return js_file_size(p.c_str()) >= 0; }
+inline bool is_regular_file(const path& p) { return exists(p); }
+inline bool is_directory(const path&) { return false; }
+inline bool create_directories(const path&) { return true; }              // 内存文件系统没有目录实体
+inline bool create_directories(const path&, error_code& e) { e.clear(); return true; }
+inline bool copy_file(const path& a, const path& b, copy_options = copy_options::none) {
+    if (exists(b)) return false;
+    ifstream in(a.string());
+    if (!in) return false;
+    ofstream(b.string()) << in.str();
+    return true;
+}
+inline bool copy_file(const path& a, const path& b, copy_options o, error_code& e) { e.clear(); return copy_file(a, b, o); }
+} // namespace std::filesystem

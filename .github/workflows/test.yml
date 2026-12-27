@@ -31,7 +31,7 @@ jobs:
 
   game:
     name: 真实游戏服务端
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # 编译 WASM 依赖该版本自带的工具链
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -45,12 +45,22 @@ jobs:
         with:
           node-version: 26
       - name: 安装编译依赖
-        run: sudo apt-get update && sudo apt-get install -y clang libpython3-dev
+        run: sudo apt-get update && sudo apt-get install -y clang lld libpython3-dev wasi-libc libc++-dev-wasm32 libclang-rt-dev-wasm32
       - name: 编译 Linux 版服务端
         run: ./linux-server/build.sh Skybox game
       - name: 端到端测试
         run: npm run test:game
         env:
           GAME_DIR: ./game
+      - name: 编译网页客户端
+        run: ./web-client/build.sh Skybox
+      - name: 网页客户端测试
+        run: npm run test:client
+        env:
+          GAME_DIR: ./game
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-client-build
+          path: public/play/build
       - name: 上游集成测试
         run: ./linux-server/test-upstream.sh Skybox game

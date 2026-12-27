@@ -1,0 +1,88 @@
+// 地形和地图的后台任务交给 Web Worker，其余 async 就地执行。
+#pragma once
+#include <atomic>
+#include <chrono>
+#include <optional>
+#include <type_traits>
+#include <utility>
+namespace skybox {
+struct Landscape;
+struct Planet;
+namespace cartography { struct RegionImage; }
+}
+namespace web {
+inline bool background = false;     // 正在执行 async 的任务体
+int  lastRequest();                 // 最近一次发给 Worker 的任务号
+bool finished(int ticket);
+void abandon(int ticket);
+int  requestMap(const skybox::Planet&, double x, double y, double zoom);
+template <class T> void collect(int ticket, T& out);
+#ifdef SKYBOX_WORKER
+template <class T> constexpr bool remote = false;  // Worker 里全部就地执行
+#else
+template <class T> constexpr bool remote = std::is_same_v<T, skybox::Landscape> || std::is_same_v<T, skybox::cartography::RegionImage>;
+#endif
+}
+namespace std {
+enum class launch { async = 1, deferred = 2 };
+enum class future_status { ready, timeout, deferred };
+template <class T> class future {
+    int ticket = 0;
+    optional<T> value;
+    void drop() { if constexpr (web::remote<T>) if (ticket) web::abandon(ticket); }
+public:
+    future() = default;
+    explicit future(int remoteTicket) : ticket(remoteTicket) {}
+    explicit future(T&& v) : value(std::move(v)) {}
+    future(future&& o) noexcept : ticket(exchange(o.ticket, 0)), value(std::move(o.value)) { o.value.reset(); }
+    future& operator=(future&& o) noexcept {
+        drop();
+        ticket = exchange(o.ticket, 0);
+        value = std::move(o.value);
+        o.value.reset();
+        return *this;
+    }
+    ~future() { drop(); }
+    bool valid() const { return ticket || value.has_value(); }
+    template <class D> future_status wait_for(D) const {
+        if constexpr (web::remote<T>) if (ticket && !web::finished(ticket)) return future_status::timeout;
+        return future_status::ready;
+    }
+    T get() {
+        if constexpr (web::remote<T>) {
+            T result{};
+            web::collect(exchange(ticket, 0), result);
+            return result;
+        } else {
+            T result = std::move(*value);
+            value.reset();
+            return result;
+        }
+    }
+};
+template <> class future<void> {
+    bool pending = false;
+public:
+    future() = default;
+    explicit future(bool on) : pending(on) {}
+    bool valid() const { return pending; }
+    template <class D> future_status wait_for(D) const { return future_status::ready; }
+    void get() { pending = false; }
+};
+template <class F, class... A> auto async(launch, F&& f, A&&... args) {
+    using R = decay_t<invoke_result_t<F, A...>>;
+    if constexpr (is_void_v<R>) { f(std::forward<A>(args)...); return future<void>(true); }
+#ifndef SKYBOX_WORKER
+    else if constexpr (is_same_v<R, skybox::Landscape>) {
+        web::background = true;
+        f(std::forward<A>(args)...);  // 其中的 buildLandscape 在主实例里只负责发出请求
+        web::background = false;
+        return future<R>(web::lastRequest());
+    } else if constexpr (is_same_v<R, skybox::cartography::RegionImage>)
+        return [](const skybox::Planet& p, double x, double y, double zoom, const atomic_bool*) {
+            return future<R>(web::requestMap(p, x, y, zoom));
+        }(std::forward<A>(args)...);
+#endif
+    else return future<R>(f(std::forward<A>(args)...));
+}
+} // namespace std

@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL('../public/', import.meta.url));
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml',
-  '.wav': 'audio/wav', '.glsl': 'text/plain', '.vert': 'text/plain', '.frag': 'text/plain', '.data': 'application/octet-stream',
+  '.wav': 'audio/wav', '.glsl': 'text/plain', '.vert': 'text/plain', '.frag': 'text/plain', '.bin': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8',
 };
 const headers = {
   'X-Content-Type-Options': 'nosniff',
@@ -85,12 +85,18 @@ export function createHandler({ config, accounts, gateway }) {
     try { file = path.join(root, decodeURIComponent(url.pathname)); } catch { return json(res, 400, { error: '地址错误' }); }
     if (file.endsWith(path.sep)) file += 'index.html';
     if (!file.startsWith(root) || file.includes('\0')) return json(res, 404, { error: '未找到' });
-    const stat = await fs.promises.stat(file).catch(() => null);
+    // 构建时已为大文件生成 .gz，浏览器支持就直接发送
+    const type = types[path.extname(file)] ?? 'application/octet-stream';
+    let stat = await fs.promises.stat(file).catch(() => null), encoding = {};
+    if (stat?.isFile() && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) {
+      const small = await fs.promises.stat(file + '.gz').catch(() => null);
+      if (small?.isFile() && small.mtimeMs >= stat.mtimeMs) { file += '.gz'; stat = small; encoding = { 'Content-Encoding': 'gzip' }; }
+    }
     if (!stat?.isFile()) return json(res, 404, { error: '未找到' });
     const etag = `"${stat.size.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}"`;
-    const head = { ...headers, ETag: etag, 'Cache-Control': 'no-cache' };
+    const head = { ...headers, ...encoding, ETag: etag, Vary: 'Accept-Encoding', 'Cache-Control': 'no-cache' };
     if (req.headers['if-none-match'] === etag) return res.writeHead(304, head).end();
-    res.writeHead(200, { ...head, 'Content-Type': types[path.extname(file)] ?? 'application/octet-stream', 'Content-Length': stat.size });
+    res.writeHead(200, { ...head, 'Content-Type': type, 'Content-Length': stat.size });
     if (req.method === 'HEAD') return res.end();
     fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
   }
