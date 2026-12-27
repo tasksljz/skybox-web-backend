@@ -1,0 +1,13 @@
+{
+  "name": "skybox-web-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Skybox 网页端后端：WebSocket 网关、账号登录、静态托管、游戏服务端进程守护。零第三方依赖",
+  "engines": { "node": ">=26" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.js",
+    "user": "node --env-file-if-exists=.env src/user-cli.js",
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Skybox 联机调试</title>
+<style>
+  :root { color-scheme: dark; font: 15px/1.5 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  body { margin: 0; background: #14191c; color: #e9e5d8; }
+  main { max-width: 760px; margin: auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  form, .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+  input { flex: 1 1 140px; min-width: 0; font-size: 16px; }
+  input, button { font-family: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid #3a474d; background: #1d2529; color: inherit; }
+  button { cursor: pointer; background: #2a5b62; border-color: #2a5b62; font-size: 15px; }
+  button.plain { background: none; border-color: #3a474d; }
+  :focus-visible { outline: 2px solid #8fd3d8; outline-offset: 2px; }
+  canvas { width: 100%; aspect-ratio: 4/3; background: #1b2f2a; border-radius: 8px; display: block; touch-action: none; }
+  #log { height: 150px; overflow: auto; background: #1d2529; border-radius: 8px; padding: 8px 12px; margin: 12px 0; overflow-wrap: anywhere; }
+  #status { color: #a9b5b3; }
+  #controls { margin: 12px 0 0; color: #a9b5b3; font-size: 14px; }
+  #go { color: #e9e5d8; touch-action: none; user-select: none; -webkit-user-select: none; min-height: 44px; }
+  [hidden] { display: none !important; }
+</style>
+<main>
+  <h1>Skybox 联机调试</h1>
+  <form id="login" hidden>
+    <input name="name" placeholder="用户名" aria-label="用户名" autocomplete="username" maxlength="16" required>
+    <input name="password" type="password" placeholder="密码" aria-label="密码" autocomplete="current-password" required>
+    <input name="invite" placeholder="邀请码（仅注册）" aria-label="邀请码" autocomplete="off" hidden>
+    <button value="login">登录</button>
+    <button value="register" class="plain" hidden>注册</button>
+    <button value="guest" class="plain" type="button" id="guest" hidden>游客进入</button>
+  </form>
+  <div class="row"><span id="status" role="status">正在加载…</span><button id="logout" class="plain" hidden>退出登录</button></div>
+  <section id="game" hidden>
+    <canvas id="map" aria-label="俯视图：中心是你，其他圆点是附近玩家，方块是物体"></canvas>
+    <div class="row" id="controls"><button id="go" type="button">按住前进</button><span>拖动画面转向，键盘可用 WASD</span></div>
+    <div id="log" aria-live="polite"></div>
+    <form id="chat"><input name="text" placeholder="输入聊天内容" aria-label="聊天" maxlength="180" autocomplete="off"><button>发送</button></form>
+  </section>
+</main>
+<script type="module" src="debug.js"></script>
