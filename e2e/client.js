@@ -1,5 +1,6 @@
 // 网页客户端测试：用本机 Chrome 打开真实页面，注册、进入世界、走动。不依赖任何测试框架，直接使用 DevTools 协议。
 // 用法: GAME_DIR=./game npm run test:client   可用 CHROME 指定浏览器路径
+//       CLIENT_URL=https://… npm run test:client   检查已部署的站点（以游客身份进入）
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -12,8 +13,8 @@ import { startApp } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
 import { GameProcess } from '../src/game-process.js';
 
-const source = process.env.GAME_DIR, chromePath = process.env.CHROME || '/usr/bin/google-chrome';
-if (!source) throw new Error('请用 GAME_DIR 指定 SkyboxServer 所在目录');
+const source = process.env.GAME_DIR, remote = process.env.CLIENT_URL, chromePath = process.env.CHROME || '/usr/bin/google-chrome';
+if (!source && !remote) throw new Error('请用 GAME_DIR 指定 SkyboxServer 所在目录，或用 CLIENT_URL 指定网址');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skybox-client-'));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let game, app, chrome, page;
@@ -59,6 +60,7 @@ async function open(url) {
 }
 
 before(async () => {
+  if (remote) { page = await open(new URL('/?scale=0.5', remote).href); return; }
   fs.cpSync(source, path.join(dir, 'game'), { recursive: true, filter: f => path.relative(source, f).split(path.sep)[0] !== 'worlds' });
   const port = await freePort(), web = await freePort(), yaml = path.join(dir, 'game/world.yaml'), set = { world_name: '"CI"', port, bind: '127.0.0.1' };
   fs.writeFileSync(yaml, fs.readFileSync(yaml, 'utf8').replace(/^(world_name|port|bind):.*$/gm, (_, k) => `${k}: ${set[k]}`));
@@ -77,7 +79,8 @@ after(async () => {
 test('注册后进入世界，地形就绪', async () => {
   await until('客户端加载', () => page.run('!!window.skybox && !document.getElementById("login").hidden'));
   assert.equal(await page.run('crossOriginIsolated'), true);
-  await page.run(`(() => { const f = document.getElementById('login'), e = f.elements; e.name.value = 'Tester'; e.password.value = 'correct horse'; e.invite.value = 'ci'; f.querySelector('[value=register]').click(); })()`);
+  if (remote) await page.run('document.getElementById("guest").click()');
+  else await page.run(`(() => { const f = document.getElementById('login'), e = f.elements; e.name.value = 'Tester'; e.password.value = 'correct horse'; e.invite.value = 'ci'; f.querySelector('[value=register]').click(); })()`);
   await until('进入世界', () => page.status(1));
   await until('地形上屏', async () => await page.status(8) > 100000);
   assert.ok(await page.run('document.getElementById("lobby").hidden'));

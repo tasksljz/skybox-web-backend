@@ -57,6 +57,8 @@ jobs:
           trap 'kill -TERM $app; wait $app' INT TERM
           while [ ! -s /tmp/preview-url ]; do kill -0 $app || { wait $app; exit 1; }; sleep 1; done
           url=$(cat /tmp/preview-url)
+          # 先用真实浏览器从公网走一遍，通过才公布地址
+          CLIENT_URL=$url npm run test:client || { kill -TERM $app; wait $app; exit 1; }
           echo "测试环境: $url （$PREVIEW_MINUTES 分钟后关闭）" >> "$GITHUB_STEP_SUMMARY"
           id=$(gh api "repos/$GITHUB_REPOSITORY/deployments" -X POST -f ref="$GITHUB_SHA" -f environment=preview -F auto_merge=false -F transient_environment=true -F 'required_contexts[]' --jq .id)
           echo "$id" > /tmp/deployment
