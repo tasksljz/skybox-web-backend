@@ -8,6 +8,7 @@
   "engines": { "node": ">=26" },
   "scripts": {
     "start": "node --env-file-if-exists=.env src/index.js",
+    "preview": "node tools/preview.js",
     "user": "node --env-file-if-exists=.env src/user-cli.js",
     "test": "node --test",
     "test:game": "node --test e2e/game.js",

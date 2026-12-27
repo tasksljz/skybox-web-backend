@@ -44,6 +44,16 @@
 
 尚未移植：语音聊天、VR。
 
+## 临时测试环境
+
+在 GitHub 的 Actions 页面选“临时测试环境”，点 Run workflow。几分钟后，仓库首页的 Deployments 会出现一个 `trycloudflare.com` 地址，任何人打开即可以游客身份进入，到时间自动关闭，数据不保留。
+
+也可以在自己的电脑上运行（需安装 cloudflared）：
+
+    GAME_DIR=./game npm run preview
+
+它只适合短期测试，长期使用请正式部署。
+
 ## 上线前必读
 
 - **游戏端口只留在本机。** `world.yaml` 的 `bind` 必须是 `127.0.0.1`。直接连 25565 会绕过登录，任何人都能冒用管理员名字。官方 Windows 包默认是 `0.0.0.0`，要手动改。

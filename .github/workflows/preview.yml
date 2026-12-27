@@ -1,0 +1,70 @@
+name: 临时测试环境
+
+# 手动启动。用 Cloudflare 快速隧道开放一个公网地址，到时间自动关闭。
+# 地址显示在仓库首页的 Deployments 和本次运行的摘要里。
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: 运行多少分钟（最多 330）
+        default: '120'
+      world:
+        description: 世界名
+        type: choice
+        default: Venice
+        options: [Venice, Manhattan, Skybox]
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: preview
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ChrisToumanian/Skybox
+          ref: 28214a202c49c1d8027757b888597e98d0d5f3fe
+          path: Skybox
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: 安装依赖
+        run: |
+          sudo apt-get update && sudo apt-get install -y clang lld libpython3-dev wasi-libc libc++-dev-wasm32 libclang-rt-dev-wasm32
+          curl -fsSL -o /tmp/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64
+          chmod +x /tmp/cloudflared && /tmp/cloudflared --version
+      - name: 编译
+        run: ./linux-server/build.sh Skybox game && ./web-client/build.sh Skybox
+      - name: 运行
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GAME_DIR: ./game
+          CLOUDFLARED: /tmp/cloudflared
+          PREVIEW_MINUTES: ${{ inputs.minutes }}
+          PREVIEW_WORLD: ${{ inputs.world }}
+          PREVIEW_URL_FILE: /tmp/preview-url
+        run: |
+          [ "$PREVIEW_MINUTES" -le 330 ]
+          node tools/preview.js & app=$!
+          trap 'kill -TERM $app; wait $app' INT TERM
+          while [ ! -s /tmp/preview-url ]; do kill -0 $app || { wait $app; exit 1; }; sleep 1; done
+          url=$(cat /tmp/preview-url)
+          echo "测试环境: $url （$PREVIEW_MINUTES 分钟后关闭）" >> "$GITHUB_STEP_SUMMARY"
+          id=$(gh api "repos/$GITHUB_REPOSITORY/deployments" -X POST -f ref="$GITHUB_SHA" -f environment=preview -F auto_merge=false -F transient_environment=true -F 'required_contexts[]' --jq .id)
+          echo "$id" > /tmp/deployment
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -X POST -f state=success -f environment_url="$url" --silent
+          wait $app
+      - name: 标记为已关闭
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ ! -s /tmp/deployment ] || gh api "repos/$GITHUB_REPOSITORY/deployments/$(cat /tmp/deployment)/statuses" -X POST -f state=inactive --silent
