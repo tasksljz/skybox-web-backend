@@ -1,0 +1,56 @@
+name: 测试
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: 后端（${{ matrix.os }}）
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: npm test
+
+  game:
+    name: 真实游戏服务端
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ChrisToumanian/Skybox
+          # 固定到 0.14.3。升级 Skybox 时改这里
+          ref: 28214a202c49c1d8027757b888597e98d0d5f3fe
+          path: Skybox
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: 安装编译依赖
+        run: sudo apt-get update && sudo apt-get install -y clang libpython3-dev
+      - name: 编译 Linux 版服务端
+        run: ./linux-server/build.sh Skybox game
+      - name: 端到端测试
+        run: npm run test:game
+        env:
+          GAME_DIR: ./game
+      - name: 上游集成测试
+        run: ./linux-server/test-upstream.sh Skybox game

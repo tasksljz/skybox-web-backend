@@ -1,5 +1,7 @@
 # Skybox 网页端后端
 
+[![测试](https://github.com/tasksljz/skybox-web-backend/actions/workflows/test.yml/badge.svg)](https://github.com/tasksljz/skybox-web-backend/actions/workflows/test.yml)
+
     浏览器  ──WebSocket /play──▶  Node.js 后端  ──TCP──▶  SkyboxServer（原版 C++）
 
 - **网关**：浏览器不能直连 TCP，由后端转发。协议内容不变（protocol 13）。
@@ -80,7 +82,13 @@
 | `src/config.js` | 全部配置项与默认值 |
 | `linux-server/` | Win32 兼容层与构建脚本，不改上游源码 |
 
-测试：`npm test`
+## 测试
+
+    npm test                                       # 后端单元测试
+    GAME_DIR=./game npm run test:game              # 连真实服务端的端到端测试
+    ./linux-server/test-upstream.sh Skybox game    # 上游自带的集成测试
+
+每次推送会在 GitHub Actions 上自动运行以上三项。
 
 ## 许可证
 
